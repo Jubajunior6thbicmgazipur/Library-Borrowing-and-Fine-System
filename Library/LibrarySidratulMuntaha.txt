@@ -1,0 +1,309 @@
+﻿using System;
+
+class LibrarySystem
+{
+    static void Main()
+    {
+        bool running = true; // মেনু লুপ চালু রাখার ফ্ল্যাগ
+
+        // ইউজার Exit না দেওয়া পর্যন্ত প্রোগ্রাম বারবার মেনু দেখাবে
+        while (running)
+        {
+            DrawBanner("LIBRARY BORROWING & FINE SYSTEM");
+            Console.WriteLine("  [1] Borrow books");
+            Console.WriteLine("  [2] Return books (calculate fine)");
+            Console.WriteLine("  [3] Exit");
+            Console.WriteLine("  -------------------------------------------");
+            Console.Write("  Enter your choice (1-3): ");
+
+            // সংখ্যা না দিলে এরর দেখিয়ে পরের লুপে ফিরে যাবে
+            if (!int.TryParse(Console.ReadLine(), out int choice))
+            {
+                PrintError("Invalid input! Please enter a number.");
+                continue;
+            }
+
+            // মেনু চয়েস অনুযায়ী আলাদা ফাংশন কল করা হচ্ছে
+            switch (choice)
+            {
+                case 1:
+                    BorrowBooks();
+                    break;
+                case 2:
+                    ReturnBooks();
+                    break;
+                case 3:
+                    running = false; // লুপ বন্ধ করে প্রোগ্রাম শেষ করবে
+                    DrawBanner("EXITING PROGRAM - GOODBYE!");
+                    break;
+                default:
+                    PrintError("Invalid menu choice! Returning to menu.");
+                    break;
+            }
+        }
+    }
+
+    static void BorrowBooks()
+    {
+        DrawBanner("BORROW BOOKS");
+
+        // ১. বেসিক ইনপুট ও Student ID যাচাই
+        Console.Write("  Student Name                 : ");
+        string name = (Console.ReadLine() ?? "").Trim();
+
+        Console.Write("  Student ID                   : ");
+        string studentId = (Console.ReadLine() ?? "").Trim();
+
+        if (string.IsNullOrWhiteSpace(studentId))
+        {
+            PrintError("Rejected: Student ID cannot be left blank.");
+            return;
+        }
+
+        // ২. Student Category (switch দিয়ে সীমা নির্ধারণ)
+        Console.WriteLine("  Student Category             : 1. Undergraduate | 2. Postgraduate");
+        Console.Write("  Select category (1-2)        : ");
+        if (!int.TryParse(Console.ReadLine(), out int studentCat) || (studentCat != 1 && studentCat != 2))
+        {
+            PrintError("Invalid student category! Returning to menu.");
+            return;
+        }
+
+        int maxHeld, maxDays;
+        string studentCatName;
+        switch (studentCat)
+        {
+            case 1:
+                studentCatName = "Undergraduate";
+                maxHeld = 3;   // একসাথে সর্বোচ্চ ৩টি বই
+                maxDays = 14;  // সর্বোচ্চ ১৪ দিন
+                break;
+            case 2:
+                studentCatName = "Postgraduate";
+                maxHeld = 5;   // একসাথে সর্বোচ্চ ৫টি বই
+                maxDays = 21;  // সর্বোচ্চ ২১ দিন
+                break;
+            default:
+                PrintError("Invalid student category!");
+                return;
+        }
+
+        // ৩. বর্তমান অবস্থা ও বকেয়া জরিমানার ইনপুট
+        Console.Write("  Books currently borrowed     : ");
+        if (!int.TryParse(Console.ReadLine(), out int currentBorrowed) || currentBorrowed < 0)
+        {
+            PrintError("Invalid number! Returning to menu.");
+            return;
+        }
+
+        Console.Write("  Any unpaid fine? (yes/no)    : ");
+        string unpaidFine = (Console.ReadLine() ?? "").Trim().ToLower();
+        if (unpaidFine != "yes" && unpaidFine != "no")
+        {
+            PrintError("Invalid input for unpaid fine! Returning to menu.");
+            return;
+        }
+
+        // ৪. Book Category (switch দিয়ে প্রতি রিকোয়েস্টের সীমা)
+        Console.WriteLine("  Book Category                : 1. General | 2. Reference | 3. Research | 4. Fiction");
+        Console.Write("  Select category (1-4)        : ");
+        if (!int.TryParse(Console.ReadLine(), out int bookCat) || bookCat < 1 || bookCat > 4)
+        {
+            PrintError("Invalid book category! Returning to menu.");
+            return;
+        }
+
+        int maxPerRequest;
+        string bookCatName;
+        switch (bookCat)
+        {
+            case 1:
+                bookCatName = "General";
+                maxPerRequest = 3;
+                break;
+            case 2:
+                bookCatName = "Reference";
+                maxPerRequest = 1;
+                break;
+            case 3:
+                bookCatName = "Research";
+                maxPerRequest = 2;
+                break;
+            case 4:
+                bookCatName = "Fiction";
+                maxPerRequest = 3;
+                break;
+            default:
+                PrintError("Invalid book category!");
+                return;
+        }
+
+        // ৫. চাওয়া বই ও দিনের সংখ্যা
+        Console.Write("  Number of books wanted       : ");
+        if (!int.TryParse(Console.ReadLine(), out int wantedBooks) || wantedBooks < 0)
+        {
+            PrintError("Invalid number! Returning to menu.");
+            return;
+        }
+
+        Console.Write("  Number of days requested     : ");
+        if (!int.TryParse(Console.ReadLine(), out int requestedDays) || requestedDays < 0)
+        {
+            PrintError("Invalid number! Returning to menu.");
+            return;
+        }
+
+        // ৬. Approval / Rejection লজিক (শর্তগুলো ক্রমান্বয়ে চেক করা হচ্ছে)
+        string status = "Approved";
+        string reason = "";
+
+        if (currentBorrowed > maxHeld)
+        {
+            status = "Rejected";
+            reason = $"Already holding {currentBorrowed} books (limit: {maxHeld}).";
+        }
+        else if (unpaidFine == "yes")
+        {
+            status = "Rejected";
+            reason = "Student has an unpaid fine.";
+        }
+        else if (wantedBooks < 1)
+        {
+            status = "Rejected";
+            reason = "Requested books must be at least 1.";
+        }
+        else if (wantedBooks > maxPerRequest)
+        {
+            status = "Rejected";
+            reason = $"Exceeds max books per request ({maxPerRequest}) for {bookCatName}.";
+        }
+        else if (currentBorrowed + wantedBooks > maxHeld)
+        {
+            status = "Rejected";
+            reason = $"Exceeds max held limit ({maxHeld}) for {studentCatName}.";
+        }
+        else if (requestedDays < 1 || requestedDays > maxDays)
+        {
+            status = "Rejected";
+            reason = $"Requested days must be between 1 and {maxDays}.";
+        }
+
+        // ৭. ভিজুয়াল সামারি আউটপুট
+        DrawBanner("BORROWING SUMMARY");
+        Console.WriteLine($"  Student Name       : {name}");
+        Console.WriteLine($"  Student ID         : {studentId}");
+        Console.WriteLine($"  Student Category   : {studentCatName}");
+        Console.WriteLine($"  Book Category      : {bookCatName}");
+        Console.WriteLine($"  Currently Borrowed : {currentBorrowed}");
+        Console.WriteLine($"  Requested Books    : {wantedBooks}");
+        Console.WriteLine($"  Requested Days     : {requestedDays}");
+        Console.WriteLine($"  Maximum Days       : {maxDays}");
+        Console.WriteLine($"  Borrowing Status   : {status}");
+        if (status == "Rejected")
+        {
+            Console.WriteLine($"  Reason             : {reason}");
+        }
+        Console.WriteLine("________________________________________");
+    }
+
+    static void ReturnBooks()
+    {
+        DrawBanner("RETURN BOOKS & FINE");
+
+        // ১. রিটার্ন ইনপুট
+        Console.Write("  Student Name                 : ");
+        string name = (Console.ReadLine() ?? "").Trim();
+
+        Console.Write("  Student ID                   : ");
+        string studentId = (Console.ReadLine() ?? "").Trim();
+
+        Console.WriteLine("  Book Category                : 1. General | 2. Reference | 3. Research | 4. Fiction");
+        Console.Write("  Select category (1-4)        : ");
+        if (!int.TryParse(Console.ReadLine(), out int bookCat) || bookCat < 1 || bookCat > 4)
+        {
+            PrintError("Invalid book category! Returning to menu.");
+            return;
+        }
+
+        int finePerDay;
+        string bookCatName;
+        switch (bookCat)
+        {
+            case 1:
+                bookCatName = "General";
+                finePerDay = 5;
+                break;
+            case 2:
+                bookCatName = "Reference";
+                finePerDay = 10;
+                break;
+            case 3:
+                bookCatName = "Research";
+                finePerDay = 8;
+                break;
+            case 4:
+                bookCatName = "Fiction";
+                finePerDay = 5;
+                break;
+            default:
+                PrintError("Invalid book category!");
+                return;
+        }
+
+        Console.Write("  Books Returned               : ");
+        if (!int.TryParse(Console.ReadLine(), out int booksReturned) || booksReturned < 0)
+        {
+            PrintError("Invalid number! Returning to menu.");
+            return;
+        }
+
+        Console.Write("  Overdue Days                 : ");
+        if (!int.TryParse(Console.ReadLine(), out int overdueDays) || overdueDays < 0)
+        {
+            PrintError("Invalid number! Returning to menu.");
+            return;
+        }
+
+        // ২. জরিমানা ও ডিসকাউন্ট হিসাব
+        double totalFine = overdueDays * finePerDay * booksReturned;
+        double discountPercent = 0;
+        double finalFine = totalFine;
+
+        if (overdueDays == 0)
+        {
+            finalFine = 0; // দেরি না করলে জরিমানা নেই
+        }
+        else if (overdueDays >= 1 && overdueDays <= 3)
+        {
+            discountPercent = 10;        // ১-৩ দিন দেরিতে ১০% ছাড়
+            finalFine = totalFine * 0.90;
+        }
+
+        // ৩. ভিজুয়াল সামারি আউটপুট
+        DrawBanner("RETURN SUMMARY");
+        Console.WriteLine($"  Student Name   : {name}");
+        Console.WriteLine($"  Student ID     : {studentId}");
+        Console.WriteLine($"  Book Category  : {bookCatName}");
+        Console.WriteLine($"  Books Returned : {booksReturned}");
+        Console.WriteLine($"  Overdue Days   : {overdueDays}");
+        Console.WriteLine($"  Fine per Day   : Tk. {finePerDay}");
+        Console.WriteLine($"  Total Fine     : Tk. {totalFine}");
+        Console.WriteLine($"  Discount       : {discountPercent}%");
+        Console.WriteLine($"  Final Fine     : Tk. {finalFine}");
+        Console.WriteLine("----------------------------------------");
+    }
+
+    // কনসোলে হেডার বক্স আঁকার হেল্পার মেথড
+    static void DrawBanner(string title)
+    {
+        Console.WriteLine("\n  ------------------------------------------");
+        Console.WriteLine($"  {title}");
+        Console.WriteLine("  _____________________________________________");
+    }
+
+    // এরর মেসেজ আলাদা ফরম্যাটে দেখানোর হেল্পার মেথড
+    static void PrintError(string message)
+    {
+        Console.WriteLine($"  [ERROR] {message}");
+    }
+}
